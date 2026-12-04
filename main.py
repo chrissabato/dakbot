@@ -136,23 +136,37 @@ def _process_baseball(data):
     data['top']    = '\u25b2' if tb == '\u25b2' else ''
     data['bottom'] = '\u25bc' if tb == '\u25bc' else ''
 
-def _timeout_display(count_str):
-    """2 -> '——'; blank/non-numeric -> ''."""
+# Built-in timeout indicators per sport: (symbol, separator), used when the
+# "timeout_symbol" setting is blank. 3 left -> symbol repeated 3 times,
+# joined by the separator.
+_TIMEOUT_DEFAULTS = {
+    'football':   ('\u2014', ''),    # em dash, no separator  -> '———'
+    'basketball': ('\u2013', ' '),   # en dash, space-separated -> '– – –'
+}
+
+
+def _timeout_display(count_str, sport):
+    """Timeouts-left count -> indicator string; blank/non-numeric -> ''.
+    Symbol and separator come from settings (timeout_symbol /
+    timeout_separator), falling back to the sport's built-in default when
+    the symbol is blank. Read on every update, so changes apply without
+    a reboot."""
     try:
         n = int(count_str)
     except (ValueError, TypeError):
         return ''
-    return '—' * n
+    symbol = settings.current.get('timeout_symbol', '')
+    if symbol:
+        sep = settings.current.get('timeout_separator', '')
+    else:
+        symbol, sep = _TIMEOUT_DEFAULTS.get(sport, ('\u2014', ''))
+    return sep.join([symbol] * max(n, 0))
 
 
 def _process_basketball(data):
-    # 3 -> '– – –' (en dashes, space-separated); blank/non-numeric -> ''
     for side in ('Home', 'Away'):
-        try:
-            n = int(data.get(side + 'TimeOutsLeft-Total', ''))
-        except (ValueError, TypeError):
-            n = 0
-        data[side + 'TimeoutDisplay'] = ' '.join(['–'] * n)
+        data[side + 'TimeoutDisplay'] = _timeout_display(
+            data.get(side + 'TimeOutsLeft-Total', ''), 'basketball')
 
     # "8:00 | 1ST" — either half alone if the other is blank
     parts = [p for p in (data.get('MainClockTime', ''), data.get('GameText', '')) if p]
@@ -163,8 +177,9 @@ def _process_football(data):
     down, togo = data.get('Down', ''), data.get('ToGo', '')
     data['DownAndDistance'] = '{} & {}'.format(down, togo) if down and togo else ''
 
-    data['HomeTimeoutDisplay'] = _timeout_display(data.get('HomeTimeOutsLeft-Total', ''))
-    data['AwayTimeoutDisplay'] = _timeout_display(data.get('AwayTimeOutsLeft-Total', ''))
+    for side in ('Home', 'Away'):
+        data[side + 'TimeoutDisplay'] = _timeout_display(
+            data.get(side + 'TimeOutsLeft-Total', ''), 'football')
 
     play_clock = data.get('PlayClockTime', '')
     try:

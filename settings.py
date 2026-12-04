@@ -16,6 +16,8 @@ import machine
 DEFAULTS = {
     "device_name":    "",
     "sport":          "baseball",
+    "timeout_symbol":    "",   # blank = sport default (football —, basketball –)
+    "timeout_separator": "",   # only used when timeout_symbol is set
     "console":        "daktronics",
     "uart_rx":        16,
     "uart_tx":        17,

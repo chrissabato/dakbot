@@ -45,17 +45,25 @@ def dumps_sorted(d):
 # =============================================================================
 
 def _url_decode(s):
+    # Collect raw bytes and decode once, so multi-byte UTF-8 characters
+    # (e.g. an en dash sent as %E2%80%93) survive intact.
     s = s.replace('+', ' ')
-    out = []
+    out = bytearray()
     i = 0
     while i < len(s):
-        if s[i] == '%' and i + 2 < len(s):
-            out.append(chr(int(s[i+1:i+3], 16)))
-            i += 3
-        else:
-            out.append(s[i])
-            i += 1
-    return ''.join(out)
+        if s[i] == '%' and i + 3 <= len(s):
+            try:
+                out.append(int(s[i+1:i+3], 16))
+                i += 3
+                continue
+            except ValueError:
+                pass
+        out.extend(s[i].encode('utf-8'))
+        i += 1
+    try:
+        return out.decode('utf-8')
+    except UnicodeError:
+        return s   # malformed escapes: keep the raw text rather than fail the request
 
 
 def _parse_form(body):
@@ -71,6 +79,10 @@ def _parse_form(body):
 
 def _html_escape(s):
     return s.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def _attr_escape(s):
+    return _html_escape(s).replace('"', '&quot;')
 
 
 def _clean_hostname(value):
@@ -330,6 +342,13 @@ def _settings_html(saved=False):
         '<div class="card" id="sportcard"' + sport_hidden + '><h2>Sport</h2>'
         '<label for="sport">Active sport</label>'
         '<select name="sport" id="sport">' + opts + '</select>'
+        '<label>Timeout symbol</label>'
+        '<input type="text" name="timeout_symbol" maxlength="8" value="' + _attr_escape(s.get('timeout_symbol', '')) + '">'
+        '<label>Timeout separator</label>'
+        '<input type="text" name="timeout_separator" maxlength="8" value="' + _attr_escape(s.get('timeout_separator', '')) + '">'
+        '<p class="note">Builds HomeTimeoutDisplay / AwayTimeoutDisplay: the symbol repeated once per '
+        'timeout left, joined by the separator (a space is allowed). Leave the symbol blank for the '
+        'sport default (football \u2014\u2014\u2014, basketball \u2013 \u2013 \u2013). Applies without a reboot.</p>'
         '</div>'
 
         # ---- Network ---------------------------------------------------------
@@ -446,6 +465,8 @@ async def _handle_settings_post(writer, body):
         'device_name':   form.get('device_name', _settings.current.get('device_name', '')),
         'console':       form.get('console', _settings.current.get('console', 'daktronics')),
         'sport':         form.get('sport', _settings.DEFAULTS['sport']),
+        'timeout_symbol':    form.get('timeout_symbol',    _settings.current.get('timeout_symbol', '')),
+        'timeout_separator': form.get('timeout_separator', _settings.current.get('timeout_separator', '')),
         'use_dhcp':      'use_dhcp' in form,
         'ip':            form.get('ip',        _settings.current.get('ip', '')),
         'mask':          form.get('mask',      _settings.current.get('mask', '')),

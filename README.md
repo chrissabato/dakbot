@@ -137,6 +137,7 @@ Navigate to `http://<device-ip>/settings` to configure the device without reflas
 |---|---|
 | Console Type | Daktronics AllSport 5000 or Colorado System 7 — reboot required |
 | Sport | Daktronics only; updates field mapping immediately on next reboot |
+| Timeout symbol / separator | Daktronics football & basketball: `HomeTimeoutDisplay`/`AwayTimeoutDisplay` repeat the symbol once per timeout left, joined by the separator. Blank symbol = sport default (football `———`, basketball `– – –`). No reboot needed |
 | DHCP / Static IP | Reboot required |
 | HTTP Port | Reboot required |
 | UART RX Pin | GPIO wired to the MAX3232 output — reboot required |
